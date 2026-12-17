@@ -1,0 +1,48 @@
+
+name: Epic Gift Bot
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 0,5,10,15,20 * * *"
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: epic-gift-bot
+  cancel-in-progress: false
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install requirements
+        run: pip install -r requirements.txt
+
+      - name: Run bot for five hours
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python bot.py
+
+      - name: Start replacement run
+        if: always() && !cancelled()
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "GH_PAT is missing"
+            exit 0
+          fi
+          gh workflow run bot.yml --repo "${{ github.repository }}"
